@@ -1,0 +1,14 @@
+# AI Workflow Note
+
+## Tools used
+- Claude (chat): breaking down the brief, scoping, planning, reviewing AI output
+- Claude Code / Cursor: code generation inside the repo
+
+## Log
+- **Scoping:** Used Claude to turn the brief into a prioritized plan. Cut real-time collaboration, comments, version history and role-based permissions to protect core quality within 240 min.
+- **Stack decision:** Next.js + Prisma + Neon Postgres on Vercel: one repo, one deploy, free for reviewers. Rejected SQLite because Vercel's filesystem is ephemeral, so data would not persist.
+- **Version pin:** Pinned Prisma to v6 to avoid v7 config changes eating into the timebox.
+- **Dependency fix:** vitest@5 peer-required @types/node>=22; bumped types instead of using --legacy-peer-deps. Disabled Next 16 cacheComponents since cookie-based auth makes pages dynamic anyway.
+- **Decomposition:** Split the build into phase prompts (backend foundation → editor UI → upload → sharing UI → tests/docs) instead of one "build the app" prompt, so each AI output is small enough to review properly.
+- **Access rule decided by me, not the AI:** shared users can edit; only owners can share/delete. Return 404 (not 403) to non-members so document IDs aren't discoverable.
+- **Rejected AI output:** AI returned 404 to shared editors on owner-only actions. That hides nothing (they already see the doc) and gives a confusing UX. Changed to 403 with a clear message; 404 kept only for users with no access.
