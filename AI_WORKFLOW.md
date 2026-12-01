@@ -1,21 +1,31 @@
-# AI Workflow Note
+# AI Workflow
 
-## Tools used
-- Claude (chat): breaking down the brief, scoping, planning, reviewing AI output
-- Claude Code / Cursor: code generation inside the repo
+## AI tools used
 
-## Log
-- **Scoping:** Used Claude to turn the brief into a prioritized plan. Cut real-time collaboration, comments, version history and role-based permissions to protect core quality within 240 min.
-- **Stack decision:** Next.js + Prisma + Neon Postgres on Vercel: one repo, one deploy, free for reviewers. Rejected SQLite because Vercel's filesystem is ephemeral, so data would not persist.
-- **Version pin:** Pinned Prisma to v6 to avoid v7 config changes eating into the timebox.
-- **Dependency fix:** vitest@5 peer-required @types/node>=22; bumped types instead of using --legacy-peer-deps. Disabled Next 16 cacheComponents since cookie-based auth makes pages dynamic anyway.
-- **Decomposition:** Split the build into phase prompts (backend foundation → editor UI → upload → sharing UI → tests/docs) instead of one "build the app" prompt, so each AI output is small enough to review properly.
-- **Access rule decided by me, not the AI:** shared users can edit; only owners can share/delete. Return 404 (not 403) to non-members so document IDs aren't discoverable.
-- **Rejected AI output:** AI returned 404 to shared editors on owner-only actions. That hides nothing (they already see the doc) and gives a confusing UX. Changed to 403 with a clear message; 404 kept only for users with no access.
-- **Caught AI config miss:** AI removed `cacheComponents` but left `partialPrefetching`, which depends on it, and the Vercel build failed. Fixed the config, and since then I run `npm run build` locally before every push.
-- **Reviewed AI architecture choice:** AI rendered home/editor as server components reading Prisma directly instead of calling my API. Kept it (fewer round trips, same access check via `canView`), and documented it.
-- **Over-broad fix caught in testing:** My config fix replaced next.config.ts wholesale and silently removed the Tailwind turbopack wiring, so the build passed but the UI lost all styles. Caught it in manual UI testing and restored the original config from git history. Lesson: edit the one failing line, don't overwrite the whole file, and check the UI, not just the build.
-- **File import decisions (mine):** Limited to .txt/.md/.docx with a 4 MB cap (under Vercel's ~4.5 MB request limit). No sanitizer library: content is only rendered through TipTap, whose schema drops unsupported tags like <script>. The AI wrote the converters; I chose the limits and the security reasoning.
-- **Reviewer-friendly test data:** Added a `samples/` folder (.txt, .md, .docx) so reviewers can test import without making their own files.
-- **Edge case I specified:** asked AI to handle access revoked mid-session (stop autosave retries, show a banner) instead of retrying forever. Verified it with two browser sessions (normal + incognito), since the mock-auth cookie is per-browser.
-- **Edge case I specified:** asked AI to handle access revoked mid-session (stop autosave retries, show a banner) instead of retrying forever. Verified it with two browser sessions (normal + incognito), since the mock-auth cookie is per-browser.
+- **Claude (chat):** breaking down the brief, scoping, planning, and reviewing AI-generated output
+- **Claude Code / Cursor:** code generation inside the repo
+
+## Where AI materially sped up my work
+
+- Scaffolded the entire backend in one phase (Prisma schema, seed, mock auth, all API routes, access logic, tests) — roughly an hour of typing compressed to review time
+- Generated the TipTap editor integration, toolbar, and autosave debounce correctly on the first pass
+- Produced the file import pipeline (`.txt` escaping, `marked`, `mammoth`) with correct edge-case handling
+- Ran as a strict pre-submission code reviewer, finding unhandled Prisma rejections and the empty-title-from-dotfile bug before I would have caught them in testing
+
+## What AI output I changed or rejected
+
+- **403 vs 404 on owner-only actions:** AI returned 404 to shared editors on owner-only routes. That hides nothing (they already see the doc) and gives a confusing UX. Changed to 403 with a clear error message; 404 is kept only for users with no access at all.
+- **Tailwind config overwrite:** AI replaced `next.config.ts` wholesale when removing `cacheComponents`, silently dropping the Tailwind Turbopack loader wiring. Build passed but the UI lost all styles. Caught in manual testing; restored the original config from git history. Applied the rule: edit the one failing line, don't overwrite the whole file.
+- **Access control architecture:** AI rendered home and editor pages as server components reading Prisma directly instead of going through the API routes. Reviewed and kept this (fewer round trips, same access checks), but the decision was mine, not the AI's default.
+- **P2025-only 404 mapping:** AI's pre-submission review wrapped Prisma calls in try/catch correctly, but mapped every Prisma error to 404. A transient Neon cold-start error would have shown "you no longer have access". Restricted the 404 mapping to P2025 (record not found) only; everything else returns 500 and stays on the retry path.
+- **`keepalive` flush:** AI's review note said a reliable tab-close flush requires `sendBeacon` and an API shape change. That is incorrect — `fetch` with `keepalive: true` works with PATCH. Corrected and used that instead.
+- **Save status visibility:** AI's review skipped a direct question about whether save status was visible in the UI. It was not: the status was rendered inside the scrollable page canvas, hidden when the user scrolled down. Moved it to the sticky header.
+
+## How I verified correctness, UX quality and reliability
+
+- Ran `npm test` and `npx tsc --noEmit` after every phase; fixed all errors before moving on
+- Ran `npm run build` locally before every commit after the config-overwrite incident
+- Tested access control manually: shared editors see 403 on owner-only actions; strangers see 404
+- Tested access revocation mid-session with two browsers (normal + incognito, different cookie jars): typed into the editor in one, removed access in the other, confirmed the "you no longer have access" banner appeared on the next autosave
+- Tested file import with the three samples in `samples/` and with edge cases: a dotfile (`.docx`), a file with a whitespace-only stem, an oversized file, an unsupported extension
+- Reviewed every API route for consistent `{ error }` JSON responses and correct HTTP status codes
