@@ -12,3 +12,5 @@
 - **Decomposition:** Split the build into phase prompts (backend foundation → editor UI → upload → sharing UI → tests/docs) instead of one "build the app" prompt, so each AI output is small enough to review properly.
 - **Access rule decided by me, not the AI:** shared users can edit; only owners can share/delete. Return 404 (not 403) to non-members so document IDs aren't discoverable.
 - **Rejected AI output:** AI returned 404 to shared editors on owner-only actions. That hides nothing (they already see the doc) and gives a confusing UX. Changed to 403 with a clear message; 404 kept only for users with no access.
+- **Caught AI config miss:** AI removed `cacheComponents` but left `partialPrefetching`, which depends on it, and the Vercel build failed. Fixed the config, and since then I run `npm run build` locally before every push.
+- **Reviewed AI architecture choice:** AI rendered home/editor as server components reading Prisma directly instead of calling my API. Kept it (fewer round trips, same access check via `canView`), and documented it.
