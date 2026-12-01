@@ -34,11 +34,15 @@ export default function EditorShell({
   const [revoked, setRevoked] = useState(false);
   const latestContent = useRef(initialContent);
 
-  async function patchDoc(fields: { title?: string; content?: string }): Promise<"ok" | "error" | "revoked"> {
+  async function patchDoc(
+    fields: { title?: string; content?: string },
+    init?: { keepalive?: boolean }
+  ): Promise<"ok" | "error" | "revoked"> {
     const res = await fetch(`/api/documents/${docId}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(fields),
+      ...init,
     });
     if (res.status === 404 || res.status === 403) return "revoked";
     return res.ok ? "ok" : "error";
@@ -69,9 +73,9 @@ export default function EditorShell({
   }
 
   const handleContentSave = useCallback(
-    async (html: string) => {
+    async (html: string, init?: { keepalive?: boolean }) => {
       latestContent.current = html;
-      return patchDoc({ content: html });
+      return patchDoc({ content: html }, init);
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [docId]
@@ -118,6 +122,13 @@ export default function EditorShell({
         </div>
 
         <div className="flex items-center gap-3 shrink-0">
+          {/* Save status — always visible in the header */}
+          <span className="text-xs w-28 text-right">
+            {saveStatus === "saving" && <span className="text-gray-400">Saving…</span>}
+            {saveStatus === "saved" && <span className="text-gray-400">Saved</span>}
+            {saveStatus === "error" && <span className="text-red-500">Couldn&apos;t save — retrying</span>}
+          </span>
+
           {role === "owner" ? (
             <>
               <span className="text-[10px] font-semibold uppercase tracking-wide bg-blue-100 text-blue-700 px-2 py-0.5 rounded">
@@ -159,7 +170,6 @@ export default function EditorShell({
         <Editor
           initialContent={initialContent}
           onSave={handleContentSave}
-          saveStatus={saveStatus}
           setSaveStatus={setSaveStatus}
           onAccessRevoked={() => setRevoked(true)}
         />

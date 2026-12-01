@@ -1,8 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { canView, canEdit, canManage } from "@/lib/access";
+
+function isPrismaNotFound(err: unknown): boolean {
+  return err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2025";
+}
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -60,8 +65,9 @@ export async function PATCH(req: NextRequest, { params }: Params) {
         ...(parsed.data.content !== undefined && { content: parsed.data.content }),
       },
     });
-  } catch {
-    return NextResponse.json({ error: "Not found" }, { status: 404 });
+  } catch (err) {
+    if (isPrismaNotFound(err)) return NextResponse.json({ error: "Not found" }, { status: 404 });
+    return NextResponse.json({ error: "Database error" }, { status: 500 });
   }
 
   return NextResponse.json(updated);
@@ -79,8 +85,9 @@ export async function DELETE(_req: NextRequest, { params }: Params) {
 
   try {
     await prisma.document.delete({ where: { id } });
-  } catch {
-    return NextResponse.json({ error: "Not found" }, { status: 404 });
+  } catch (err) {
+    if (isPrismaNotFound(err)) return NextResponse.json({ error: "Not found" }, { status: 404 });
+    return NextResponse.json({ error: "Database error" }, { status: 500 });
   }
   return NextResponse.json({ ok: true });
 }

@@ -9,13 +9,12 @@ export type SaveStatus = "idle" | "saving" | "saved" | "error";
 
 type EditorProps = {
   initialContent: string;
-  onSave: (html: string) => Promise<"ok" | "error" | "revoked">;
-  saveStatus: SaveStatus;
+  onSave: (html: string, init?: { keepalive?: boolean }) => Promise<"ok" | "error" | "revoked">;
   setSaveStatus: (s: SaveStatus) => void;
   onAccessRevoked: () => void;
 };
 
-export default function Editor({ initialContent, onSave, saveStatus, setSaveStatus, onAccessRevoked }: EditorProps) {
+export default function Editor({ initialContent, onSave, setSaveStatus, onAccessRevoked }: EditorProps) {
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const retryRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   // track the latest unsaved HTML so we can flush it on unmount
@@ -55,12 +54,15 @@ export default function Editor({ initialContent, onSave, saveStatus, setSaveStat
     },
   });
 
+  // keep a ref to onSave so the beforeunload handler always calls the latest version
+  const onSaveRef = useRef(onSave);
+  onSaveRef.current = onSave;
+
   useEffect(() => {
     function flushOnUnload() {
-      // best-effort beacon flush; fires synchronously before page unload
-      if (pendingHtmlRef.current !== null) {
-        onSave(pendingHtmlRef.current);
-      }
+      if (pendingHtmlRef.current === null) return;
+      // keepalive lets the browser complete the request even after the page unloads
+      onSaveRef.current(pendingHtmlRef.current, { keepalive: true });
     }
     window.addEventListener("beforeunload", flushOnUnload);
     return () => {
@@ -69,11 +71,9 @@ export default function Editor({ initialContent, onSave, saveStatus, setSaveStat
       if (retryRef.current) clearTimeout(retryRef.current);
       // flush if unmounting mid-debounce (SPA navigation)
       if (pendingHtmlRef.current !== null) {
-        onSave(pendingHtmlRef.current);
+        onSaveRef.current(pendingHtmlRef.current);
       }
     };
-    // onSave is stable (useCallback in EditorShell), so this is safe
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   if (!editor) return null;
@@ -81,15 +81,8 @@ export default function Editor({ initialContent, onSave, saveStatus, setSaveStat
   return (
     <div>
       {/* Sticky toolbar */}
-      <div className="sticky top-0 z-10 bg-white border-b border-gray-200 px-6 py-2 flex items-center justify-between">
+      <div className="sticky top-0 z-10 bg-white border-b border-gray-200 px-6 py-2">
         <Toolbar editor={editor} />
-        <span className="text-xs text-gray-400 ml-4 shrink-0">
-          {saveStatus === "saving" && "Saving…"}
-          {saveStatus === "saved" && "Saved"}
-          {saveStatus === "error" && (
-            <span className="text-red-500">Couldn&apos;t save — retrying</span>
-          )}
-        </span>
       </div>
 
       <EditorContent editor={editor} className="px-6" />
