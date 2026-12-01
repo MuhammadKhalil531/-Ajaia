@@ -18,3 +18,4 @@
 - **File import decisions (mine):** Limited to .txt/.md/.docx with a 4 MB cap (under Vercel's ~4.5 MB request limit). No sanitizer library: content is only rendered through TipTap, whose schema drops unsupported tags like <script>. The AI wrote the converters; I chose the limits and the security reasoning.
 - **Reviewer-friendly test data:** Added a `samples/` folder (.txt, .md, .docx) so reviewers can test import without making their own files.
 - **Edge case I specified:** asked AI to handle access revoked mid-session (stop autosave retries, show a banner) instead of retrying forever. Verified it with two browser sessions (normal + incognito), since the mock-auth cookie is per-browser.
+- **Edge case I specified:** asked AI to handle access revoked mid-session (stop autosave retries, show a banner) instead of retrying forever. Verified it with two browser sessions (normal + incognito), since the mock-auth cookie is per-browser.
