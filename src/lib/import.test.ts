@@ -36,3 +36,33 @@ describe("fileToHtml", () => {
     );
   });
 });
+
+// title derivation logic mirrored from import route
+function deriveTitle(name: string): string {
+  const dotIndex = name.lastIndexOf(".");
+  const rawTitle = dotIndex > 0 ? name.slice(0, dotIndex) : name;
+  return rawTitle.trim().slice(0, 200) || "Imported document";
+}
+
+describe("import title derivation", () => {
+  it("strips extension from normal filename", () => {
+    expect(deriveTitle("my-notes.txt")).toBe("my-notes");
+  });
+
+  it("dotfile with no stem falls back to full name", () => {
+    expect(deriveTitle(".docx")).toBe(".docx");
+  });
+
+  it("filename with no extension uses full name", () => {
+    expect(deriveTitle("README")).toBe("README");
+  });
+
+  it("very long filename is clamped to 200 chars", () => {
+    const long = "a".repeat(300) + ".txt";
+    expect(deriveTitle(long).length).toBe(200);
+  });
+
+  it("whitespace-only stem falls back to 'Imported document'", () => {
+    expect(deriveTitle("   .txt")).toBe("Imported document");
+  });
+});

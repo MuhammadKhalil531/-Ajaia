@@ -43,7 +43,9 @@ export async function POST(req: NextRequest) {
   }
 
   const buffer = Buffer.from(await file.arrayBuffer());
-  const title = name.slice(0, name.lastIndexOf(".")) || name;
+  const dotIndex = name.lastIndexOf(".");
+  const rawTitle = dotIndex > 0 ? name.slice(0, dotIndex) : name;
+  const title = rawTitle.trim().slice(0, 200) || "Imported document";
 
   let content: string;
   try {

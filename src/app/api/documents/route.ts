@@ -36,13 +36,18 @@ export async function POST(req: NextRequest) {
   const parsed = CreateBody.safeParse(body ?? {});
   if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0].message }, { status: 400 });
 
-  const doc = await prisma.document.create({
-    data: {
-      title: parsed.data.title ?? "Untitled document",
-      content: parsed.data.content ?? "",
-      ownerId: user.id,
-    },
-  });
+  let doc;
+  try {
+    doc = await prisma.document.create({
+      data: {
+        title: parsed.data.title ?? "Untitled document",
+        content: parsed.data.content ?? "",
+        ownerId: user.id,
+      },
+    });
+  } catch {
+    return NextResponse.json({ error: "Could not create document" }, { status: 500 });
+  }
 
   return NextResponse.json(doc, { status: 201 });
 }

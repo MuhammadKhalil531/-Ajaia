@@ -18,17 +18,22 @@ type EditorProps = {
 export default function Editor({ initialContent, onSave, saveStatus, setSaveStatus, onAccessRevoked }: EditorProps) {
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const retryRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // track the latest unsaved HTML so we can flush it on unmount
+  const pendingHtmlRef = useRef<string | null>(null);
 
   const editor = useEditor({
     extensions: [StarterKit],
     content: initialContent,
     immediatelyRender: false,
     onUpdate: ({ editor }) => {
+      const html = editor.getHTML();
+      pendingHtmlRef.current = html;
       setSaveStatus("saving");
       if (debounceRef.current) clearTimeout(debounceRef.current);
       if (retryRef.current) clearTimeout(retryRef.current);
       debounceRef.current = setTimeout(async () => {
-        const result = await onSave(editor.getHTML());
+        pendingHtmlRef.current = null;
+        const result = await onSave(html);
         if (result === "revoked") {
           onAccessRevoked();
           return;
@@ -38,7 +43,7 @@ export default function Editor({ initialContent, onSave, saveStatus, setSaveStat
           // retry once after 3s; if it comes back revoked, surface the banner
           retryRef.current = setTimeout(async () => {
             setSaveStatus("saving");
-            const retried = await onSave(editor.getHTML());
+            const retried = await onSave(html);
             if (retried === "revoked") {
               onAccessRevoked();
             } else {
@@ -51,10 +56,24 @@ export default function Editor({ initialContent, onSave, saveStatus, setSaveStat
   });
 
   useEffect(() => {
+    function flushOnUnload() {
+      // best-effort beacon flush; fires synchronously before page unload
+      if (pendingHtmlRef.current !== null) {
+        onSave(pendingHtmlRef.current);
+      }
+    }
+    window.addEventListener("beforeunload", flushOnUnload);
     return () => {
+      window.removeEventListener("beforeunload", flushOnUnload);
       if (debounceRef.current) clearTimeout(debounceRef.current);
       if (retryRef.current) clearTimeout(retryRef.current);
+      // flush if unmounting mid-debounce (SPA navigation)
+      if (pendingHtmlRef.current !== null) {
+        onSave(pendingHtmlRef.current);
+      }
     };
+    // onSave is stable (useCallback in EditorShell), so this is safe
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   if (!editor) return null;

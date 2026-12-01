@@ -51,13 +51,18 @@ export async function PATCH(req: NextRequest, { params }: Params) {
   const parsed = PatchBody.safeParse(body ?? {});
   if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0].message }, { status: 400 });
 
-  const updated = await prisma.document.update({
-    where: { id },
-    data: {
-      ...(parsed.data.title !== undefined && { title: parsed.data.title }),
-      ...(parsed.data.content !== undefined && { content: parsed.data.content }),
-    },
-  });
+  let updated;
+  try {
+    updated = await prisma.document.update({
+      where: { id },
+      data: {
+        ...(parsed.data.title !== undefined && { title: parsed.data.title }),
+        ...(parsed.data.content !== undefined && { content: parsed.data.content }),
+      },
+    });
+  } catch {
+    return NextResponse.json({ error: "Not found" }, { status: 404 });
+  }
 
   return NextResponse.json(updated);
 }
@@ -72,6 +77,10 @@ export async function DELETE(_req: NextRequest, { params }: Params) {
   if (!canManage(doc, user.id))
     return NextResponse.json({ error: "Only the owner can share or delete this document" }, { status: 403 });
 
-  await prisma.document.delete({ where: { id } });
+  try {
+    await prisma.document.delete({ where: { id } });
+  } catch {
+    return NextResponse.json({ error: "Not found" }, { status: 404 });
+  }
   return NextResponse.json({ ok: true });
 }

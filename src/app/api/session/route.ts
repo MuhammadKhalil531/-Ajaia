@@ -10,7 +10,12 @@ export async function POST(req: NextRequest) {
   const parsed = PostBody.safeParse(body);
   if (!parsed.success) return NextResponse.json({ error: "Invalid body" }, { status: 400 });
 
-  const user = await prisma.user.findUnique({ where: { id: parsed.data.userId } });
+  let user;
+  try {
+    user = await prisma.user.findUnique({ where: { id: parsed.data.userId } });
+  } catch {
+    return NextResponse.json({ error: "Database error" }, { status: 500 });
+  }
   if (!user) return NextResponse.json({ error: "User not found" }, { status: 404 });
 
   const cookieStore = await cookies();
