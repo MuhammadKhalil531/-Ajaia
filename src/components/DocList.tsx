@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { useRef, useState } from "react";
 
 type Doc = {
   id: string;
@@ -58,6 +59,34 @@ export default function DocList({
   shared: Doc[];
 }) {
   const router = useRouter();
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [importing, setImporting] = useState(false);
+  const [importError, setImportError] = useState<string | null>(null);
+
+  async function handleImport(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!fileInputRef.current) return;
+    fileInputRef.current.value = "";
+    if (!file) return;
+
+    setImporting(true);
+    setImportError(null);
+
+    const form = new FormData();
+    form.append("file", file);
+
+    const res = await fetch("/api/documents/import", { method: "POST", body: form });
+    setImporting(false);
+
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      setImportError(data.error ?? "Import failed. Please try again.");
+      return;
+    }
+
+    const { id } = await res.json();
+    router.push(`/docs/${id}`);
+  }
 
   async function handleLogout() {
     await fetch("/api/session", { method: "DELETE" });
@@ -88,18 +117,56 @@ export default function DocList({
 
       {/* Content */}
       <main className="max-w-3xl mx-auto px-4 py-10">
-        <div className="flex items-center justify-between mb-8">
+        <div className="flex items-center justify-between mb-2">
           <h2 className="text-xl font-semibold text-gray-800">Documents</h2>
-          <button
-            onClick={handleNew}
-            className="flex items-center gap-2 bg-blue-600 text-white text-sm font-medium px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors"
-          >
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
-            </svg>
-            New document
-          </button>
+          <div className="flex items-center gap-2">
+            {/* Hidden file input */}
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".txt,.md,.docx"
+              className="hidden"
+              onChange={handleImport}
+            />
+            <button
+              onClick={() => { setImportError(null); fileInputRef.current?.click(); }}
+              disabled={importing}
+              className="flex items-center gap-2 bg-white text-gray-700 text-sm font-medium px-4 py-2 rounded-lg border border-gray-300 hover:bg-gray-50 transition-colors disabled:opacity-50"
+            >
+              {importing ? (
+                <>
+                  <svg className="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
+                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z" />
+                  </svg>
+                  Importing…
+                </>
+              ) : (
+                <>
+                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+                  </svg>
+                  Import file
+                </>
+              )}
+            </button>
+            <button
+              onClick={handleNew}
+              className="flex items-center gap-2 bg-blue-600 text-white text-sm font-medium px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors"
+            >
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
+              </svg>
+              New document
+            </button>
+          </div>
         </div>
+        <p className="text-xs text-gray-400 mb-6 text-right">Supported: .txt, .md, .docx (max 4 MB)</p>
+        {importError && (
+          <div className="mb-4 px-4 py-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700">
+            {importError}
+          </div>
+        )}
 
         {/* My documents */}
         <section className="mb-8">
