@@ -2,7 +2,7 @@
 
 ## Live URL
 
-LIVE_URL_HERE
+https://ajaia-docs-khaki-zeta.vercel.app
 
 ## Test accounts
 

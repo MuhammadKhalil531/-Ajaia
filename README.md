@@ -2,7 +2,7 @@
 
 A lightweight collaborative document editor — Google Docs-lite — built as a timed 4-hour assessment. It supports creating, editing, and sharing rich-text documents, importing files, and viewing who has access, all with a clean Google Docs-inspired interface.
 
-**Live:** LIVE_URL_HERE
+**Live:** https://ajaia-docs-khaki-zeta.vercel.app
 
 ---
 
