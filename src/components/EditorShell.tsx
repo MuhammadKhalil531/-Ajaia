@@ -2,9 +2,8 @@
 
 import { useState, useRef, useCallback } from "react";
 import Link from "next/link";
-import Editor from "./Editor";
-
-type SaveStatus = "idle" | "saving" | "saved" | "error";
+import Editor, { type SaveStatus } from "./Editor";
+import SharePanel, { type ShareUser } from "./SharePanel";
 
 type Props = {
   docId: string;
@@ -12,22 +11,37 @@ type Props = {
   initialContent: string;
   ownerName: string;
   role: "owner" | "editor";
+  currentUserId: string;
+  initialShares: ShareUser[];
+  allUsers: ShareUser[]; // everyone except current user, for datalist
 };
 
-export default function EditorShell({ docId, initialTitle, initialContent, ownerName, role }: Props) {
+export default function EditorShell({
+  docId,
+  initialTitle,
+  initialContent,
+  ownerName,
+  role,
+  currentUserId: _currentUserId,
+  initialShares,
+  allUsers,
+}: Props) {
   const [title, setTitle] = useState(initialTitle);
   const [titleInput, setTitleInput] = useState(initialTitle);
   const [titleError, setTitleError] = useState<string | null>(null);
   const [saveStatus, setSaveStatus] = useState<SaveStatus>("idle");
+  const [shareOpen, setShareOpen] = useState(false);
+  const [revoked, setRevoked] = useState(false);
   const latestContent = useRef(initialContent);
 
-  async function patchDoc(fields: { title?: string; content?: string }) {
+  async function patchDoc(fields: { title?: string; content?: string }): Promise<"ok" | "error" | "revoked"> {
     const res = await fetch(`/api/documents/${docId}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(fields),
     });
-    return res.ok;
+    if (res.status === 404 || res.status === 403) return "revoked";
+    return res.ok ? "ok" : "error";
   }
 
   async function handleTitleCommit() {
@@ -40,8 +54,10 @@ export default function EditorShell({ docId, initialTitle, initialContent, owner
       return;
     }
     setSaveStatus("saving");
-    const ok = await patchDoc({ title: trimmed });
-    if (ok) {
+    const result = await patchDoc({ title: trimmed });
+    if (result === "revoked") {
+      setRevoked(true);
+    } else if (result === "ok") {
       setTitle(trimmed);
       setTitleError(null);
       setSaveStatus("saved");
@@ -63,6 +79,16 @@ export default function EditorShell({ docId, initialTitle, initialContent, owner
 
   return (
     <div className="min-h-screen bg-[#f8f9fa]">
+      {/* Access revoked banner */}
+      {revoked && (
+        <div className="bg-red-600 text-white text-sm text-center px-4 py-3 flex items-center justify-center gap-4">
+          <span>You no longer have access to this document.</span>
+          <Link href="/" className="underline font-medium">
+            Go home
+          </Link>
+        </div>
+      )}
+
       {/* Top bar */}
       <header className="bg-white border-b border-gray-200 px-6 py-3 flex items-center gap-4">
         <Link href="/" className="text-sm text-blue-600 hover:underline shrink-0">
@@ -84,6 +110,7 @@ export default function EditorShell({ docId, initialTitle, initialContent, owner
             }}
             className="w-full text-lg font-semibold text-gray-900 bg-transparent border-0 outline-none focus:bg-gray-50 focus:ring-1 focus:ring-blue-300 rounded px-1 py-0.5 truncate"
             aria-label="Document title"
+            disabled={revoked}
           />
           {titleError && (
             <p className="text-xs text-red-500 mt-0.5 px-1">{titleError}</p>
@@ -91,24 +118,39 @@ export default function EditorShell({ docId, initialTitle, initialContent, owner
         </div>
 
         <div className="flex items-center gap-3 shrink-0">
-          <span className="text-xs text-gray-500">by {ownerName}</span>
-          <span
-            className={`text-[10px] font-semibold uppercase tracking-wide px-2 py-0.5 rounded ${
-              role === "owner"
-                ? "bg-blue-100 text-blue-700"
-                : "bg-gray-100 text-gray-600"
-            }`}
-          >
-            {role}
-          </span>
-          {/* Share button slot — sharing UI to be added */}
-          <button
-            disabled
-            title="Sharing coming soon"
-            className="text-sm px-3 py-1.5 rounded-lg border border-gray-200 text-gray-400 cursor-not-allowed"
-          >
-            Share
-          </button>
+          {role === "owner" ? (
+            <>
+              <span className="text-[10px] font-semibold uppercase tracking-wide bg-blue-100 text-blue-700 px-2 py-0.5 rounded">
+                Owner
+              </span>
+              {/* Share button with panel */}
+              <div className="relative">
+                <button
+                  onClick={() => setShareOpen((o) => !o)}
+                  disabled={revoked}
+                  className="text-sm px-3 py-1.5 rounded-lg border border-gray-300 text-gray-700 hover:bg-gray-50 transition-colors disabled:opacity-40"
+                >
+                  Share
+                </button>
+                {shareOpen && (
+                  <SharePanel
+                    docId={docId}
+                    ownerName={ownerName}
+                    initialShares={initialShares}
+                    allUsers={allUsers}
+                    onClose={() => setShareOpen(false)}
+                  />
+                )}
+              </div>
+            </>
+          ) : (
+            <>
+              <span className="text-[10px] font-semibold uppercase tracking-wide bg-gray-100 text-gray-600 px-2 py-0.5 rounded">
+                Editor
+              </span>
+              <span className="text-xs text-gray-500">Shared with you by {ownerName}</span>
+            </>
+          )}
         </div>
       </header>
 
@@ -119,6 +161,7 @@ export default function EditorShell({ docId, initialTitle, initialContent, owner
           onSave={handleContentSave}
           saveStatus={saveStatus}
           setSaveStatus={setSaveStatus}
+          onAccessRevoked={() => setRevoked(true)}
         />
       </main>
     </div>

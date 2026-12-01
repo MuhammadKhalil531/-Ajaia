@@ -18,7 +18,7 @@ export default async function Home() {
     prisma.document.findMany({
       where: { ownerId: user.id },
       orderBy: { updatedAt: "desc" },
-      include: { owner: { select: { name: true } } },
+      include: { owner: { select: { name: true } }, _count: { select: { shares: true } } },
     }),
     prisma.document.findMany({
       where: { shares: { some: { userId: user.id } } },

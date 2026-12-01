@@ -23,13 +23,20 @@ export default async function DocPage({ params }: Params) {
     );
   }
 
-  const doc = await prisma.document.findUnique({
-    where: { id },
-    include: {
-      owner: { select: { id: true, name: true } },
-      shares: true,
-    },
-  });
+  const [doc, allUsers] = await Promise.all([
+    prisma.document.findUnique({
+      where: { id },
+      include: {
+        owner: { select: { id: true, name: true } },
+        shares: { include: { user: { select: { id: true, name: true, email: true } } } },
+      },
+    }),
+    prisma.user.findMany({
+      where: { id: { not: user.id } },
+      select: { id: true, name: true, email: true },
+      orderBy: { name: "asc" },
+    }),
+  ]);
 
   const hasAccess =
     doc && (doc.ownerId === user.id || doc.shares.some((s) => s.userId === user.id));
@@ -48,6 +55,7 @@ export default async function DocPage({ params }: Params) {
   }
 
   const role = canManage(doc, user.id) ? "owner" : "editor";
+  const initialShares = doc.shares.map((s) => s.user);
 
   return (
     <EditorShell
@@ -56,6 +64,9 @@ export default async function DocPage({ params }: Params) {
       initialContent={doc.content}
       ownerName={doc.owner.name}
       role={role}
+      currentUserId={user.id}
+      initialShares={initialShares}
+      allUsers={allUsers}
     />
   );
 }

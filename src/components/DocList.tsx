@@ -9,6 +9,7 @@ type Doc = {
   title: string;
   updatedAt: Date;
   owner: { name: string };
+  _count?: { shares: number };
 };
 
 type User = { id: string; name: string; email: string };
@@ -180,8 +181,15 @@ export default function DocList({
                   key={doc.id}
                   doc={doc}
                   badge={
-                    <span className="text-[10px] font-semibold uppercase tracking-wide bg-blue-100 text-blue-700 px-1.5 py-0.5 rounded">
-                      Owner
+                    <span className="flex items-center gap-1.5">
+                      <span className="text-[10px] font-semibold uppercase tracking-wide bg-blue-100 text-blue-700 px-1.5 py-0.5 rounded">
+                        Owner
+                      </span>
+                      {(doc._count?.shares ?? 0) > 0 && (
+                        <span className="text-[10px] text-gray-500">
+                          Shared with {doc._count!.shares}
+                        </span>
+                      )}
                     </span>
                   }
                 />

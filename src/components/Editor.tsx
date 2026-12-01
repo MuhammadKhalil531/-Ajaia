@@ -5,17 +5,19 @@ import StarterKit from "@tiptap/starter-kit";
 import { useEffect, useRef } from "react";
 import Toolbar from "./Toolbar";
 
-type SaveStatus = "idle" | "saving" | "saved" | "error";
+export type SaveStatus = "idle" | "saving" | "saved" | "error";
 
 type EditorProps = {
   initialContent: string;
-  onSave: (html: string) => Promise<boolean>;
+  onSave: (html: string) => Promise<"ok" | "error" | "revoked">;
   saveStatus: SaveStatus;
   setSaveStatus: (s: SaveStatus) => void;
+  onAccessRevoked: () => void;
 };
 
-export default function Editor({ initialContent, onSave, saveStatus, setSaveStatus }: EditorProps) {
+export default function Editor({ initialContent, onSave, saveStatus, setSaveStatus, onAccessRevoked }: EditorProps) {
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const retryRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const editor = useEditor({
     extensions: [StarterKit],
@@ -24,15 +26,24 @@ export default function Editor({ initialContent, onSave, saveStatus, setSaveStat
     onUpdate: ({ editor }) => {
       setSaveStatus("saving");
       if (debounceRef.current) clearTimeout(debounceRef.current);
+      if (retryRef.current) clearTimeout(retryRef.current);
       debounceRef.current = setTimeout(async () => {
-        const ok = await onSave(editor.getHTML());
-        setSaveStatus(ok ? "saved" : "error");
-        if (!ok) {
-          // retry once after 3s
-          setTimeout(async () => {
+        const result = await onSave(editor.getHTML());
+        if (result === "revoked") {
+          onAccessRevoked();
+          return;
+        }
+        setSaveStatus(result === "ok" ? "saved" : "error");
+        if (result === "error") {
+          // retry once after 3s; if it comes back revoked, surface the banner
+          retryRef.current = setTimeout(async () => {
             setSaveStatus("saving");
             const retried = await onSave(editor.getHTML());
-            setSaveStatus(retried ? "saved" : "error");
+            if (retried === "revoked") {
+              onAccessRevoked();
+            } else {
+              setSaveStatus(retried === "ok" ? "saved" : "error");
+            }
           }, 3000);
         }
       }, 800);
@@ -42,6 +53,7 @@ export default function Editor({ initialContent, onSave, saveStatus, setSaveStat
   useEffect(() => {
     return () => {
       if (debounceRef.current) clearTimeout(debounceRef.current);
+      if (retryRef.current) clearTimeout(retryRef.current);
     };
   }, []);
 
