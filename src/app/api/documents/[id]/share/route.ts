@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
-import { canManage } from "@/lib/access";
+import { canView, canManage } from "@/lib/access";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -11,8 +11,9 @@ async function requireOwner(docId: string, userId: string) {
     where: { id: docId },
     include: { shares: true },
   });
-  if (!doc) return { error: "Not found", status: 404 } as const;
-  if (!canManage(doc, userId)) return { error: "Not found", status: 404 } as const;
+  if (!doc || !canView(doc, doc.shares, userId)) return { error: "Not found", status: 404 } as const;
+  if (!canManage(doc, userId))
+    return { error: "Only the owner can share or delete this document", status: 403 } as const;
   return { doc };
 }
 

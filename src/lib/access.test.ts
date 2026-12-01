@@ -16,4 +16,16 @@ describe("access", () => {
   it("stranger cannot view", () => expect(canView(doc, shares, "carol")).toBe(false));
   it("stranger cannot edit", () => expect(canEdit(doc, shares, "carol")).toBe(false));
   it("stranger cannot manage", () => expect(canManage(doc, "carol")).toBe(false));
+
+  // shared user has access (canView=true) but not ownership (canManage=false)
+  // → routes must return 403, not 404, for owner-only actions
+  it("shared user yields canView=true + canManage=false (403 territory)", () => {
+    expect(canView(doc, shares, "bob")).toBe(true);
+    expect(canManage(doc, "bob")).toBe(false);
+  });
+
+  // stranger yields canView=false → routes return 404 (no access at all)
+  it("stranger yields canView=false (404 territory)", () => {
+    expect(canView(doc, shares, "carol")).toBe(false);
+  });
 });

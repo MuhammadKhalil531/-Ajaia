@@ -69,7 +69,8 @@ export async function DELETE(_req: NextRequest, { params }: Params) {
   const { id } = await params;
   const doc = await getDocWithAccess(id, user.id);
   if (!doc) return NextResponse.json({ error: "Not found" }, { status: 404 });
-  if (!canManage(doc, user.id)) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  if (!canManage(doc, user.id))
+    return NextResponse.json({ error: "Only the owner can share or delete this document" }, { status: 403 });
 
   await prisma.document.delete({ where: { id } });
   return NextResponse.json({ ok: true });
