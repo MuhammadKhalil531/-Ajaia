@@ -1,0 +1,6 @@
+Team sync - December 1
+
+We agreed to ship the editor MVP this week.
+Sharing will be owner-controlled.
+
+Next steps: write tests, record demo.
